@@ -4,12 +4,13 @@ This repository is a small external Agent Finder facade for Directory. It keeps
 Directory as the source of truth and exposes Directory-backed OASF records as
 AI Catalog-compatible JSON.
 
-The first stage is intentionally narrow:
+The PoC currently has two stages:
 
 - connect to one or more Directory sources
 - read Directory records with the Go client
 - convert OASF records to AI Catalog entries with a pluggable converter
 - expose `GET /agents`
+- expose `POST /search` with local LLM query translation
 
 No Directory core changes are required.
 
@@ -31,6 +32,13 @@ GET /agents root catalog
         |
         +-- nested catalog: local
         +-- nested catalog: prod
+
+POST /search
+        |
+        +-- local LLM planner
+        +-- Directory SearchCIDs
+        +-- PullBatch / LookupBatch
+        +-- flat Agent Finder results
 ```
 
 ## Run
@@ -121,9 +129,45 @@ demonstrates AI Catalog composition while preserving source boundaries.
 
 ## Semantic Search
 
+Stage 2 adds Agent Finder-style semantic search:
+
+```text
+natural language query
+        |
+        v
+local Ollama-compatible planner
+        |
+        v
+Directory/OASF query fields
+        |
+        v
+Directory SearchCIDs + batch fetch
+        |
+        v
+flat search results
+```
+
 `POST /search` uses a local Ollama-compatible planner to translate natural
 language into Directory/OASF query fields. Directory remains the search backend;
 the service does not prefetch or vector-index all agents.
+
+For example, a request like:
+
+```text
+find me a natural language processing agent
+```
+
+is planned into a Directory skill/name query such as:
+
+```json
+{
+  "skill": "*natural*language*processing*",
+  "limit": 5
+}
+```
+
+The planner output is normalized before querying Directory, so space-separated
+phrases can match OASF taxonomy paths that use underscores and slashes.
 
 Start a local model:
 
@@ -164,6 +208,26 @@ The search response is flat and Agent Finder-style. The `score` field is a
 placeholder relevance score for this PoC; it is not a trust, safety, or
 compliance rating.
 
+Example response:
+
+```json
+{
+  "results": [
+    {
+      "identifier": "urn:ai:agntcy.org:cid:<cid>",
+      "displayName": "Code Review Agent",
+      "mediaType": "application/a2a-agent-card+json",
+      "score": 100,
+      "source": "prod"
+    }
+  ]
+}
+```
+
+`GET /agents` intentionally returns nested catalogs grouped by Directory source.
+`POST /search` intentionally returns a flat result list because search is about
+candidate matches, not catalog browsing.
+
 ## Stage 1 Conversion Rules
 
 The converter is minimal and based on the AI Catalog/Agent Finder epic mapping:
@@ -186,8 +250,9 @@ is not fetched, `trustManifest` is omitted.
 go test ./...
 ```
 
-## Later Stage
+## Future Work
 
-Stage 2 can add `POST /search` with a pluggable query planner. That layer can
-use deterministic query construction first, then embeddings/vector search or an
-LLM-backed planner later without adding those dependencies to Directory core.
+- Improve ranking beyond the placeholder relevance score.
+- Add richer media type filtering before conversion where possible.
+- Add optional trust/referrer mapping into `trustManifest`.
+- Add more robust planner guardrails using the OASF taxonomy.
