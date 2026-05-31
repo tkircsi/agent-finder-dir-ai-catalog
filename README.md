@@ -41,6 +41,9 @@ POST /search
         +-- flat Agent Finder results
 ```
 
+For more detail on package responsibilities and request flows, see
+[`docs/architecture.md`](docs/architecture.md).
+
 ## Run
 
 Start a local Directory daemon in another terminal:

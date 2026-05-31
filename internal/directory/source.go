@@ -32,6 +32,9 @@ type Query struct {
 	Limit    uint32
 }
 
+// DefaultSourceLimit keeps demo requests from accidentally pulling an entire
+// production Directory source. Clients can override it with the `limit` query
+// parameter or `pageSize` in POST /search.
 const DefaultSourceLimit uint32 = 10
 
 type SourceConfig struct {
@@ -85,6 +88,9 @@ func NewContextSource(ctx context.Context, contextName string, configPath string
 	return NewSourceFromConfig(ctx, name, cfg)
 }
 
+// NewSourceFromConfig is the common constructor for all Directory sources. It
+// accepts the native Directory client config so auth behavior stays delegated to
+// the official client, including OIDC token-cache handling.
 func NewSourceFromConfig(ctx context.Context, name string, cfg *dirclient.Config) (*Source, error) {
 	start := time.Now()
 	client, err := dirclient.New(ctx, dirclient.WithConfig(cfg))
@@ -137,6 +143,9 @@ func (s *Source) SourceRecords(ctx context.Context, query Query) (SourceRecords,
 	}, nil
 }
 
+// Records searches matching CIDs first and then batch-fetches only those records
+// and their metadata. This keeps search requests bounded and avoids preloading
+// all records into Agent Finder.
 func (s *Source) Records(ctx context.Context, query Query) ([]converter.ConvertInput, error) {
 	start := time.Now()
 	query = withDefaultLimit(query)

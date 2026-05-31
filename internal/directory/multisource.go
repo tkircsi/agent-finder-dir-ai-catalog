@@ -62,6 +62,10 @@ func (m *MultiSource) Close() error {
 	return closeSources(m.sources)
 }
 
+// RecordsBySource keeps source boundaries intact for GET /agents, where the
+// response demonstrates AI Catalog nesting by returning one child catalog per
+// Directory source. Sources are queried concurrently, but the final result order
+// follows the configured source order.
 func (m *MultiSource) RecordsBySource(ctx context.Context, query Query) ([]SourceRecords, error) {
 	start := time.Now()
 	if len(m.sources) == 0 {
@@ -127,6 +131,9 @@ func (m *MultiSource) RecordsBySource(ctx context.Context, query Query) ([]Sourc
 	return results, nil
 }
 
+// Records flattens and deduplicates records across sources. It is useful for
+// search-style flows where the caller wants candidate records rather than a
+// browsable source hierarchy.
 func (m *MultiSource) Records(ctx context.Context, query Query) ([]converter.ConvertInput, error) {
 	grouped, err := m.RecordsBySource(ctx, query)
 	if err != nil {

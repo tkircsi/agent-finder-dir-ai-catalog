@@ -122,6 +122,8 @@ func (s *Server) handleAgents(w http.ResponseWriter, r *http.Request) {
 	)
 }
 
+// handleSearch returns a flat result list because intent search is about
+// candidate matches. Source hierarchy is still available through GET /agents.
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	if s.planner == nil {

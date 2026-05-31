@@ -133,6 +133,10 @@ func parsePlannerQuery(raw string) (directory.Query, error) {
 
 var searchTokenPattern = regexp.MustCompile(`[A-Za-z0-9]+`)
 
+// normalizeQueryPatterns protects Directory from planner output that is natural
+// language-shaped rather than OASF-shaped. For example, it turns
+// "natural language processing" into "*natural*language*processing*" so it can
+// match taxonomy paths containing underscores or slash-delimited segments.
 func normalizeQueryPatterns(query directory.Query) directory.Query {
 	query.Name = normalizeSearchPattern(query.Name)
 	query.Skill = normalizeSearchPattern(query.Skill)
